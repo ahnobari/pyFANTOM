@@ -1,4 +1,4 @@
-from sksparse.cholmod import cholesky
+from .._cholmod import cholmod_factorize, cholmod_refactorize, cholmod_solve
 import numpy as np
 from ..commons import Solver
 from ...stiffness.CPU._FEA import StiffnessKernel
@@ -80,7 +80,7 @@ class CHOLMOD(Solver):
         if self.kernel.has_cons:
             K = K[:,self.kernel.non_con_map][self.kernel.non_con_map,:].tocsc()
             
-        self.factor = cholesky(K)
+        self.factor = cholmod_factorize(K)
         self.factorized = True
     
     def solve(self, rhs, rho=None, **kwargs):
@@ -100,9 +100,9 @@ class CHOLMOD(Solver):
             K = K[:,self.kernel.non_con_map][self.kernel.non_con_map,:].tocsc()
             rhs_ = rhs[self.kernel.non_con_map]
         
-        self.factor.cholesky_inplace(K)
+        cholmod_refactorize(self.factor, K)
         
-        out[self.kernel.non_con_map] = self.factor(rhs_)
+        out[self.kernel.non_con_map] = cholmod_solve(self.factor, rhs_)
         
         residual = np.linalg.norm(rhs - self.kernel@out)/np.linalg.norm(rhs)
         
@@ -1029,10 +1029,10 @@ class MultiGrid(Solver):
             K.sum_duplicates()
             K.sort_indices()
             if self.factor is None:
-                self.factor = cholesky(K, beta=1e-6)
+                self.factor = cholmod_factorize(K, beta=1e-6)
             else:
-                self.factor.cholesky_inplace(K, beta=1e-6)
-            return lambda rhs: np.array(self.factor(rhs))
+                cholmod_refactorize(self.factor, K, beta=1e-6)
+            return lambda rhs: np.array(cholmod_solve(self.factor, rhs))
         elif self.coarse_solver == 'spsolve':
             return lambda rhs: spsolve(K, rhs)
         else:
