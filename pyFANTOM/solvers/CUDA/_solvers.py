@@ -1,6 +1,6 @@
 import cupy as cp
 from ..commons import Solver
-from sksparse.cholmod import cholesky
+from .._cholmod import cholmod_factorize, cholmod_refactorize, cholmod_solve
 from ...stiffness.CUDA._FEA import StiffnessKernel as CuStiffnessKernel
 from ...stiffness.CUDA._FEA import GeneralStiffnessKernel as CuGeneralKernel
 from ...stiffness.CUDA._FEA import UniformStiffnessKernel as CuUniformKernel
@@ -513,10 +513,10 @@ class MultiGrid(Solver):
             K.sum_duplicates()
             K.sort_indices()
             if self.factor is None:
-                self.factor = cholesky(K, beta=1e-6)
+                self.factor = cholmod_factorize(K, beta=1e-6)
             else:
-                self.factor.cholesky_inplace(K, beta=1e-6)
-            return lambda rhs: cp.array(self.factor(rhs.get()))
+                cholmod_refactorize(self.factor, K, beta=1e-6)
+            return lambda rhs: cp.array(cholmod_solve(self.factor, rhs.get()))
         else:
             raise ValueError("Coarse solver not recognized.")
     
